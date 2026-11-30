@@ -487,7 +487,7 @@ Tags are applied in this order (later overrides earlier):
 | `labels.labelsAsTags` | boolean | `false` | Copy labels to tags |
 | `labels.prefix` | string | `""` | Prefix for generated labels |
 | `labels.separator` | string | `/` | Separator between label prefix and key |
-| `nameTemplateFields` | array[string] | `[]` | Ordered list of fields for name template |
+| `nameTemplateFields` | array[string] | `[]` | Ordered list of fields for name template, looked up in camelCase first, then as written |
 | `responseTtl` | integer | `60` | Response cache TTL in seconds. Set to `0` to disable caching (no periodic reconciliation) |
 | `restrictRfc1123NameLength` | boolean | `false` | Restrict `metadata.name` to 63 characters (DNS label limit) |
 | `tags` | object | `{}` | Static tags to add to all resources |

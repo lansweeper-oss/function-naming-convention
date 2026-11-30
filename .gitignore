@@ -1,0 +1,20 @@
+# Ignore dotfiles and dot directories in any folder, except the ones tracked at the root
+.*
+!/.dockerignore
+!/.editorconfig
+!/.github/
+!/.gitignore
+!/.mdl_style.rb
+!/.mdlrc
+!/.pre-commit-config.yaml
+!/.yamllint
+
+# Build output
+build/
+dist/
+*.egg-info/
+
+# Python caches and coverage reports
+__pycache__/
+*.py[cod]
+htmlcov/

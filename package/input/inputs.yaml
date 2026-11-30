@@ -79,7 +79,9 @@ spec:
                     description: Separator for the prefix and the rest of the label/tag key.
                     type: string
               nameTemplateFields:
-                description: Naming convention fields, in order, either camelCase or kebab-case.
+                description: >-
+                  Naming convention fields, in order.
+                  Looked up in camelCase first, falling back to the field as written (e.g. snake_case).
                 type: array
                 items:
                   type: string

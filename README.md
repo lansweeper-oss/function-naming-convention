@@ -126,6 +126,10 @@ Define the naming template and static values:
 
 > Beware that the Kubernetes name is kebab-cased in order to comply to [RFC 1123][].
 
+Template fields are looked up in camelCase first (`region-code` and `region_code` both read `regionCode`),
+so values set through annotations take precedence. A field not found in camelCase is read as written, which
+supports contexts with snake_case keys (e.g. `region_code`).
+
 #### Context Configuration
 
 Specify which Crossplane context to read:

@@ -52,6 +52,13 @@ CONTEXT = structpb.Struct(
         )
     }
 )
+# A context with the keys as in SSM (snake_case), as lansweeper.com/ssm holds it.
+SNAKE_CASE_CONTEXT = {
+    "aws_region": "eu-west-1",
+    "aws_tags": {"ls/owner": "team-a"},
+    "domain": "core",
+    "name_prefix_without_domain": "ls-hbt-euw1",
+}
 PREFIX = f"{c.ANNOTATION_PREFIX}{c.DEFAULT_PREFIX_SEPARATOR}"
 TESTCASES = [
     TestCase(
@@ -2978,20 +2985,22 @@ class TestRunner(unittest.IsolatedAsyncioTestCase):
             )
 
     @staticmethod
-    def _request(spec: dict) -> fnv1.RunFunctionRequest:
+    def _request(
+        spec: dict, context: dict | None = None, annotations: dict | None = None
+    ) -> fnv1.RunFunctionRequest:
+        if context is None:
+            context = {"tenant": "tnt", "region": "usw2", "fooBar": "x"}
         return json_format.ParseDict(
             {
                 "input": {"spec": spec},
-                "context": {
-                    c.CONTEXT_KEY_ENVIRONMENT: {"tenant": "tnt", "region": "usw2", "fooBar": "x"}
-                },
+                "context": {c.CONTEXT_KEY_ENVIRONMENT: context},
                 "desired": {
                     "resources": {
                         "bucket": {
                             "resource": {
                                 "apiVersion": "s3.aws.upbound.io/v1beta1",
                                 "kind": "Bucket",
-                                "metadata": {"name": "data"},
+                                "metadata": {"name": "data", "annotations": annotations or {}},
                                 "spec": {"forProvider": {"tags": {}}},
                             }
                         }
@@ -3031,6 +3040,47 @@ class TestRunner(unittest.IsolatedAsyncioTestCase):
         got = await runner.RunFunction(self._request({c.INPUT_ENV_TO_LABEL: ["fooBar"]}), None)
         res = resource.struct_to_dict(got.desired.resources["bucket"].resource)
         self.assertEqual({"foo-bar": "x"}, res["metadata"]["labels"])
+
+    async def _run_on_snake_case_context(self, spec: dict, annotations: dict) -> dict:
+        got = await fn.Runner().RunFunction(
+            self._request(spec, context=SNAKE_CASE_CONTEXT, annotations=annotations), None
+        )
+        return resource.struct_to_dict(got.desired.resources["bucket"].resource)
+
+    async def test_snake_case_context_renders_name_from_snake_case_fields(self) -> None:
+        res = await self._run_on_snake_case_context(
+            {c.INPUT_NAME_TEMPLATE: ["name_prefix_without_domain", "domain", "kind_code"]},
+            {f"{PREFIX}kind-code": "s3"},
+        )
+        self.assertEqual("ls-hbt-euw1-core-s3-data", res["metadata"]["name"])
+
+    async def test_annotation_overrides_snake_case_context_key_in_name(self) -> None:
+        res = await self._run_on_snake_case_context(
+            {c.INPUT_NAME_TEMPLATE: ["name_prefix_without_domain", "domain"]},
+            {f"{PREFIX}name-prefix-without-domain": "ls-ovr-euw1"},
+        )
+        self.assertEqual("ls-ovr-euw1-core-data", res["metadata"]["name"])
+
+    async def test_missing_snake_case_field_names_both_keys_looked_up(self) -> None:
+        mock_context = mock.AsyncMock(spec=grpc.aio.ServicerContext)
+        await fn.Runner().RunFunction(
+            self._request({c.INPUT_NAME_TEMPLATE: ["account_code"]}, context=SNAKE_CASE_CONTEXT),
+            mock_context,
+        )
+        mock_context.abort.assert_called_once()
+        self.assertIn(
+            "missing key 'accountCode' or 'account_code'", mock_context.abort.call_args.args[1]
+        )
+
+    async def test_snake_case_context_keeps_label_keys_and_tags_of_camel_case_context(
+        self,
+    ) -> None:
+        res = await self._run_on_snake_case_context(
+            {c.INPUT_ENV_TO_LABEL: ["aws_region"], c.INPUT_LABELS: {c.INPUT_PREFIX: "ls"}},
+            {f"{PREFIX}tags-field": "aws_tags"},
+        )
+        self.assertEqual({"ls/aws-region": "eu-west-1"}, res["metadata"]["labels"])
+        self.assertEqual({"ls/owner": "team-a"}, res["spec"]["forProvider"]["tags"])
 
 
 if __name__ == "__main__":

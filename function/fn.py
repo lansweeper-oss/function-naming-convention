@@ -205,13 +205,16 @@ class Runner(grpcv1.FunctionRunnerService):
                 if value:
                     env[camelcase(item)] = value
         formatted_items = []
-        for i in name_prefix_items:
-            item = camelcase(i)
+        for field in name_prefix_items:
+            item = camelcase(field)
             if item not in env:
-                # Fail if any of the items is missing in order not to have a resource recreated in
-                # case the environment changes
-                msg = f"Failed to render name prefix from environment; missing key '{item}'"
-                raise message.EncodeError(msg)
+                if field not in env:
+                    # Fail if any of the items is missing in order not to have a resource recreated
+                    # in case the environment changes
+                    looked_up = f"'{item}'" if item == field else f"'{item}' or '{field}'"
+                    msg = f"Failed to render name prefix from environment; missing key {looked_up}"
+                    raise message.EncodeError(msg)
+                item = field
             formatted_items.append(env[item])
         return separator.join(formatted_items)
 
@@ -321,8 +324,8 @@ class Runner(grpcv1.FunctionRunnerService):
             return name
         annotations = res.metadata.get("annotations", {})
         # Name prefix items and separator can be set from different sources.
-        # The items both accept camelCase and kebab-case (e.g. both
-        # `namePrefix` and `name-prefix` will be equivalent).
+        # The items are looked up in camelCase (e.g. `namePrefix`, `name-prefix` and `name_prefix`
+        # are equivalent), falling back to the item as written for snake_case contexts.
         name_items_separator = self._get_from_annotation_or_input(
             res,
             c.ANNOTATION_NAME_TEMPLATE_SEPARATOR,

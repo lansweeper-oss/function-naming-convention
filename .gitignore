@@ -1,34 +1,20 @@
-# Claude Code
-.claude/
+# Ignore dotfiles and dot directories in any folder, except the ones tracked at the root
+.*
+!/.dockerignore
+!/.editorconfig
+!/.github/
+!/.gitignore
+!/.mdl_style.rb
+!/.mdlrc
+!/.pre-commit-config.yaml
+!/.yamllint
 
-# Build output (xpkg packages and extensions)
+# Build output
+build/
 dist/
+*.egg-info/
 
-# Tool binaries downloaded by tools.mk
-.tools/
-
-# Python
+# Python caches and coverage reports
 __pycache__/
 *.py[cod]
-*.egg-info/
-build/
-
-# Virtual environments (hatch envs defined in pyproject.toml)
-.venv/
-.venv-*/
-
-# Test and lint caches
-.pytest_cache/
-.coverage
 htmlcov/
-.ruff_cache/
-.mypy_cache/
-
-# Environment files
-.env
-.env.*
-
-# OS and editor files
-.DS_Store
-.idea/
-.vscode/

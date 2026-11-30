@@ -6,7 +6,7 @@ to have a proper name, labels and (optionally) tags.
 
 import asyncio
 import dataclasses
-import datetime
+import datetime as dt
 import functools
 from copy import deepcopy
 
@@ -205,17 +205,17 @@ class Runner(grpcv1.FunctionRunnerService):
                 if value:
                     env[camelcase(item)] = value
         formatted_items = []
-        for field in name_prefix_items:
-            item = camelcase(field)
-            if item not in env:
-                if field not in env:
-                    # Fail if any of the items is missing in order not to have a resource recreated
-                    # in case the environment changes
-                    looked_up = f"'{item}'" if item == field else f"'{item}' or '{field}'"
-                    msg = f"Failed to render name prefix from environment; missing key {looked_up}"
-                    raise message.EncodeError(msg)
-                item = field
-            formatted_items.append(env[item])
+        for item in name_prefix_items:
+            key = camelcase(item)
+            if key not in env and item in env:
+                key = item  # fall back to the item as written (e.g. snake_case contexts)
+            if key not in env:
+                # Fail if any of the items is missing in order not to have a resource recreated
+                # in case the environment changes
+                looked_up = f"'{key}'" if key == item else f"'{key}' or '{item}'"
+                msg = f"Failed to render name prefix from environment; missing key {looked_up}"
+                raise message.EncodeError(msg)
+            formatted_items.append(env[key])
         return separator.join(formatted_items)
 
     @staticmethod
@@ -687,7 +687,7 @@ class Runner(grpcv1.FunctionRunnerService):
         """Run the function."""
         ttl_seconds = resource.struct_to_dict(req.input).get("spec", {}).get(c.INPUT_RESPONSE_TTL)
         if ttl_seconds is not None:
-            rsp = response.to(req, ttl=datetime.timedelta(seconds=int(ttl_seconds)))
+            rsp = response.to(req, ttl=dt.timedelta(seconds=int(ttl_seconds)))
         else:
             rsp = response.to(req)
         self.log.debug("Invoked function-naming-convention")
